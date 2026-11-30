@@ -1,0 +1,5 @@
+wifi_ssid = 'ASUS_SCHOOL 5146'
+wifi_password = '5(xO3488'
+mqtt_server = b'MQTT_BROKER_URL'
+mqtt_username = b'BROKER_USERNAME'
+mqtt_password = b'BROKER_PASSWORD'
