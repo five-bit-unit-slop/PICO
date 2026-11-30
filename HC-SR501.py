@@ -7,3 +7,5 @@ while True:
     output = sensor.value()
     print(output)
     utime.sleep(1)
+
+    
