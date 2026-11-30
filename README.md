@@ -7,3 +7,9 @@ laser:
   - is niet heel handig want reageert ook op licht
 HC-SR501:
     - laat zien of een HC-SR501 PIR sensor beweging detecteert of niet
+
+## Misschien handig
+
+- MQTT
+  - Broker
+  - subscribe
