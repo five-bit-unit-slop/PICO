@@ -1,6 +1,6 @@
 from machine import Pin, I2C
 from time import sleep
-from drivers.simple import MQTTClient
+from simple import MQTTClient
 import network
 import config
 
@@ -14,7 +14,7 @@ MQTT_USER = config.mqtt_username
 MQTT_PASSWORD = config.mqtt_password
 MQTT_CLIENT_ID = b"raspberrypi_picow"
 MQTT_KEEPALIVE = 7200
-MQTT_SSL = False   # set to False if using local Mosquitto MQTT broker
+MQTT_SSL = True   # set to False if using local Mosquitto MQTT broker
 MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
 
 sensor = Pin(0, Pin.IN, Pin.PULL_DOWN)
