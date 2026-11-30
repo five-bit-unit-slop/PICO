@@ -1,7 +1,7 @@
-from machine import Pin, I2C
+from machine import Pin, I2C # pyright: ignore[reportMissingImports]
 from time import sleep
-from simple import MQTTClient
-import network
+from simple import MQTTClient # pyright: ignore[reportMissingImports]
+import network # pyright: ignore[reportMissingImports]
 import config
 
 # Constants for MQTT Topics
