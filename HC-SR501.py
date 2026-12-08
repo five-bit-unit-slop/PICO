@@ -28,7 +28,7 @@ def initialize_wifi(ssid, password):
     wlan.active(True)
 
     # Connect to the network
-    wlan.connect(ssid, password)
+    wlan.connect(ssid, password) # We have a driver for this :)
 
     # Wait for Wi-Fi connection
     connection_timeout = 10
