@@ -1,55 +1,56 @@
-from machine import Pin, ADC # pyright: ignore[reportMissingImports]
-import utime # pyright: ignore[reportMissingImports]
-import json
-from drivers.wifi_driver import connect_wifi, send_data
+import asyncio
+import bluetooth
+import aioble
 
-ldr = ADC(Pin(26))
-draaiknop = ADC(Pin(27))
+ble_device_name = "PICO_setup_ble"
+advertising_interval_us = 250000
 
-def timestamp_now():
-    t = utime.localtime()
-    return "{:04d}-{:02d}-{:02d}T{:02d}:{:02d}:{:02d}".format(
-        t[0], t[1], t[2], t[3], t[4], t[5]
-    )
+ble_service_uuid = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+dmz_to_pico_uuid = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
+pico_to_dmz_uuid = bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
 
-connect_wifi("ASUS_SCHOOL 5146", "5(xO3488") #this wifi endpoints is 1. not school owned and 2. is a damn fucking placeholder
-device_token = "YOUR_REAL_DEVICE_TOKEN"
+ble_service = aioble.Service(ble_service_uuid)
 
-while True:
-    data = {
-        "version": "1.0",
-        "request_id": str(utime.ticks_ms()),
-        "timestamp": timestamp_now(),
-        "device": {
-            "id": "pico-001"
-        },
-        "action": "sensor.measurement",
-        "payloads": 
-        {   1: {
-                "sensor": "light",
-                "value": ldr.read_u16(),
-                "unit": "raw",
-            },
-            2: {
-                "sensor": "draaiknop",
-                "value": draaiknop.read_u16(),
-                "unit": "raw",
-            }
+dmz_to_pico_characteristic = aioble.Characteristic(
+    ble_service,
+    dmz_to_pico_uuid,
+    write=True
+)
 
-        },
-        "auth": {
-            "token": device_token
-        }
-    }
+pico_to_dmz_characteristic = aioble.Characteristic(
+    ble_service,
+    pico_to_dmz_uuid,
+    notify=True
+)
 
-    response = send_data(data)
-    if response is not None:
-        print("Server response:", response)
+# register the service before advertising
+aioble.register_services(ble_service)
 
-    else:
-        print(response)
-    utime.sleep(1)
-    
 
-    
+async def advertise():
+    print("Starting BLE advertising...")
 
+    while True:
+        # advertise until a BLE device connects
+        connection = await aioble.advertise(
+            advertising_interval_us,
+            name=ble_device_name,
+            services=[ble_service_uuid]
+        )
+
+        print("Connected:", connection.device)
+
+        # wait until the connected device disconnects
+        await connection.disconnected()
+
+        print("Disconnected. Restarting advertising...")
+
+
+async def main():
+    await advertise()
+
+
+try:
+    asyncio.run(main())
+finally:
+    asyncio.new_event_loop()
