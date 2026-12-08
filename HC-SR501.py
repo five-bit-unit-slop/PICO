@@ -14,7 +14,7 @@ MQTT_USER = config.mqtt_username
 MQTT_PASSWORD = config.mqtt_password
 MQTT_CLIENT_ID = b"raspberrypi_picow"
 MQTT_KEEPALIVE = 7200
-MQTT_SSL = True   # set to False if using local Mosquitto MQTT broker
+MQTT_SSL = False   
 MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
 
 sensor = Pin(0, Pin.IN, Pin.PULL_DOWN)
@@ -79,17 +79,13 @@ try:
         while True:
             # Read sensor data
             output = get_sensor_readings()
-
+            
             # Publish as MQTT payload
             publish_mqtt(MQTT_TOPIC_OUTPUT, str(output))
             
 
             # Delay 10 seconds
-            sleep(10)
-
+            sleep(5)
+    
 except Exception as e:
     print('Error:', e)
-
-
-
-    
