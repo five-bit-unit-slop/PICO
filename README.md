@@ -41,7 +41,7 @@ nus-server status --port /dev/ttyACM0      # checken of t er echt op staat
 
 Dan staat `nus_server` in `/lib`. `drivers/*.py` (ble_driver, wifi_driver, simple) moeten zoals altijd gewoon op de root van de pico staan, anders jankt de import.
 
-`config.py` heeft alleen nog de mqtt gegevens nodig. Staat daar nog een `wifi_ssid`/`wifi_password` in, dan pakt ie die als `wifi.json` nog leeg is (handige fallback, geen verplichting).
+`config.py` heeft alleen nog de mqtt gegevens nodig (kopieer `config.example.py`). Staat daar nog een `wifi_ssid`/`wifi_password` in, dan pakt ie die als `wifi.json` nog leeg is (handige fallback, geen verplichting).
 
 ## Misschien handig
 

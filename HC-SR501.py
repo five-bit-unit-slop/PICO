@@ -2,6 +2,7 @@ from machine import Pin, I2C # pyright: ignore[reportMissingImports]
 from time import sleep
 from simple import MQTTClient # pyright: ignore[reportMissingImports]
 import network # pyright: ignore[reportMissingImports]
+import json
 import config
 
 # Constants for MQTT Topics
@@ -97,7 +98,7 @@ try:
             }
             
             # Publish as MQTT payload
-            publish_mqtt(MQTT_TOPIC_OUTPUT, data)
+            publish_mqtt(MQTT_TOPIC_OUTPUT, json.dumps(data)) # dict gaat niet door de socket, eerst json
             sleep(1)           
     
 except Exception as e:

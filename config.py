@@ -1,5 +1,0 @@
-wifi_ssid = 'MidasIsGay'
-wifi_password = 'Midas is inderdaad gay!'
-mqtt_server = b'10.44.0.116'
-mqtt_username = b'espress0'
-mqtt_password = b'_Espress1!'
