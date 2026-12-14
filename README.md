@@ -1,12 +1,47 @@
 # PICO
 
-main, wifidriver, simple server:
-  - slaat de output van een LDR en draaiknop op in een dictionary en stuurt deze via LAN door naar een computer
+main:
+  - wifi + mqtt: pico verbindt met het thuisnetwerk en publiceert PIR + LDR op `pico/output`
+  - wifi komt via **bluetooth onboarding** (`drivers/ble_driver.py`): de DMZ stuurt `wifi,<ssid>,<wachtwoord>`, de pico zegt `ok,wifi,<ip>` terug
+  - de gegevens worden in `wifi.json` bewaard, dus na een reboot geen onboarding meer
+  - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de DMZ
+  - bluetooth is dus alleen voor de setup, alle data gaat over MQTT
 laser:
   - leest de output van een ldr en waar een HW-493 laser op staat
   - is niet heel handig want reageert ook op licht
 HC-SR501:
     - laat zien of een HC-SR501 PIR sensor beweging detecteert of niet
+
+## onboarding protocol
+
+```text
+dmz -> pico   wifi,<ssid>,<wachtwoord>
+pico -> dmz   ok,bezig
+pico -> dmz   ok,wifi,<ip>            gelukt
+pico -> dmz   err,wifi,geen verbinding   wachtwoord fout / te ver weg
+```
+
+Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kant) en publiceert de pico op `pico/output`:
+
+```json
+{"pir": 1, "ldr": 41233}
+```
+
+Opnieuw onboarden? `wifi.json` weggooien en de pico rebooten, dan vraagt ie weer om wifi via bluetooth.
+
+## nus-server op de pico zetten
+
+Een keer vanaf de pc, met de pico aan usb:
+
+```bash
+pip install nus-server
+nus-server install --port /dev/ttyACM0     # windows: --port COM3
+nus-server status --port /dev/ttyACM0      # checken of t er echt op staat
+```
+
+Dan staat `nus_server` in `/lib`. `drivers/*.py` (ble_driver, wifi_driver, simple) moeten zoals altijd gewoon op de root van de pico staan, anders jankt de import.
+
+`config.py` heeft alleen nog de mqtt gegevens nodig. Staat daar nog een `wifi_ssid`/`wifi_password` in, dan pakt ie die als `wifi.json` nog leeg is (handige fallback, geen verplichting).
 
 ## Misschien handig
 

@@ -1,53 +1,120 @@
+"""
+Connections: HC-SR501 PIR + LDR to Raspberry Pi Pico W
+ * PIR VCC -> VBUS (5V, physical pin 40)
+ * PIR GND -> GND (physical pin 3)
+ * PIR OUT -> GP0 (physical pin 1)
+ * LDR     -> GP26 / ADC0 (physical pin 31)
+
+Wifi komt via bluetooth onboarding (drivers/ble_driver.py, alleen voor de setup).
+Daarna gaat de data via MQTT naar de broker, niet meer via bluetooth.
+"""
 import asyncio
-import bluetooth
-import aioble
+import json
+import time
+from machine import Pin, ADC # pyright: ignore[reportMissingImports]
+from simple import MQTTClient # pyright: ignore[reportMissingImports]
+import config
+import ble_driver
+from wifi_driver import connect_wifi, laad_wifi, bewaar_wifi
 
-ble_device_name = "PICO_setup_ble"
-advertising_interval_us = 250000
+# Constants for MQTT Topics
+MQTT_TOPIC_OUTPUT = 'pico/output'
 
-ble_service_uuid = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
-dmz_to_pico_uuid = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
-pico_to_dmz_uuid = bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
+# MQTT Parameters
+MQTT_SERVER = config.mqtt_server
+MQTT_PORT = 0
+MQTT_USER = config.mqtt_username
+MQTT_PASSWORD = config.mqtt_password
+MQTT_CLIENT_ID = b"raspberrypi_picow"
+MQTT_KEEPALIVE = 7200
+MQTT_SSL = False
+MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
 
-ble_service = aioble.Service(ble_service_uuid)
+meet_interval = 2 # seconden
 
-dmz_to_pico_characteristic = aioble.Characteristic(
-    ble_service,
-    dmz_to_pico_uuid,
-    write=True
-)
+pir = Pin(0, Pin.IN, Pin.PULL_DOWN)
+ldr = ADC(Pin(26))
 
-pico_to_dmz_characteristic = aioble.Characteristic(
-    ble_service,
-    pico_to_dmz_uuid,
-    notify=True
-)
+laatste_pir = None
+volgende_meting = 0
 
-# register the service before advertising
-aioble.register_services(ble_service)
+#functions
+def mqtt_verbinden():
+    client = MQTTClient(client_id=MQTT_CLIENT_ID,
+                        server=MQTT_SERVER,
+                        port=MQTT_PORT,
+                        user=MQTT_USER,
+                        password=MQTT_PASSWORD,
+                        keepalive=MQTT_KEEPALIVE,
+                        ssl=MQTT_SSL,
+                        ssl_params=MQTT_SSL_PARAMS)
+    client.connect()
+    print("mqtt connected")
+    return client
 
 
-async def advertise():
-    print("Starting BLE advertising...")
+async def wifi_regelen(): # eerst wifi.json, dan config.py, dan pas bluetooth onboarding
+    wifi = laad_wifi()
 
-    while True:
-        # advertise until a BLE device connects
-        connection = await aioble.advertise(
-            advertising_interval_us,
-            name=ble_device_name,
-            services=[ble_service_uuid]
-        )
+    if wifi is None and getattr(config, "wifi_ssid", ""):
+        print("nog geen wifi.json, ik pak de oude uit config.py")
+        wifi = {"ssid": config.wifi_ssid, "password": config.wifi_password}
 
-        print("Connected:", connection.device)
+    if wifi is not None:
+        ip = connect_wifi(wifi["ssid"], wifi["password"])
 
-        # wait until the connected device disconnects
-        await connection.disconnected()
+        if ip is not None:
+            print("ip:", ip)
+            return True
 
-        print("Disconnected. Restarting advertising...")
+        print("opgeslagen wifi werkt niet, onboarding opnieuw")
+
+    wifi = await ble_driver.onboarding() # bluetooth, alleen voor de setup
+
+    if wifi is None:
+        return False
+
+    bewaar_wifi(wifi["ssid"], wifi["password"])
+    print("ip:", wifi["ip"]) # onboarding heeft al verbonden, dus niet nog een keer
+    return True
+
+
+async def meet(client): # pir bij verandering meteen, anders elke meet_interval
+    global laatste_pir, volgende_meting
+
+    pir_nu = pir.value()
+    veranderd = pir_nu != laatste_pir
+
+    if not veranderd and time.time() < volgende_meting:
+        return
+
+    laatste_pir = pir_nu
+    volgende_meting = time.time() + meet_interval
+
+    data = {"pir": pir_nu, "ldr": ldr.read_u16()}
+    client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data)) # OSError = mqtt weg, main regelt dat
+    print(MQTT_TOPIC_OUTPUT, data)
 
 
 async def main():
-    await advertise()
+    if not await wifi_regelen():
+        print("geen wifi, doei")
+        return
+
+    client = None
+
+    while True:
+        try:
+            if client is None:
+                client = mqtt_verbinden()
+
+            await meet(client)
+        except OSError as e: # broker of wifi ligt eruit, gewoon weer proberen
+            print("mqtt kut:", e)
+            client = None
+            await asyncio.sleep(5)
+
+        await asyncio.sleep_ms(200)
 
 
 try:

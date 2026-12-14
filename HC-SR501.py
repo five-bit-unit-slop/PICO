@@ -16,6 +16,7 @@ MQTT_CLIENT_ID = b"raspberrypi_picow"
 MQTT_KEEPALIVE = 7200
 MQTT_SSL = False   
 MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
+output = 0
 
 sensor = Pin(0, Pin.IN, Pin.PULL_DOWN)
 
@@ -79,13 +80,16 @@ try:
         while True:
             # Read sensor data
             output = get_sensor_readings()
-            
+            if output == 1:
+                bewegingGedetecteerd = True
+            else:
+                bewegingGedetecteerd = False
+            data = {
+                "beweging" : bewegingGedetecteerd
+            }
             # Publish as MQTT payload
             publish_mqtt(MQTT_TOPIC_OUTPUT, str(output))
-            
-
-            # Delay 10 seconds
-            sleep(5)
+            sleep(1)           
     
 except Exception as e:
     print('Error:', e)
