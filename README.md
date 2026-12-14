@@ -2,9 +2,9 @@
 
 main:
   - wifi + mqtt: pico verbindt met het thuisnetwerk en publiceert PIR + LDR op `pico/output`
-  - wifi komt via **bluetooth onboarding** (`drivers/ble_driver.py`): de DMZ stuurt `wifi,<ssid>,<wachtwoord>`, de pico zegt `ok,wifi,<ip>` terug
+  - wifi komt via **bluetooth onboarding** (`drivers/ble_driver.py`): de onboarding app stuurt `wifi,<ssid>,<wachtwoord>`, de pico zegt `ok,wifi,<ip>` terug
   - de gegevens worden in `wifi.json` bewaard, dus na een reboot geen onboarding meer
-  - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de DMZ
+  - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de onboarding app
   - bluetooth is dus alleen voor de setup, alle data gaat over MQTT
 laser:
   - leest de output van een ldr en waar een HW-493 laser op staat
@@ -15,10 +15,10 @@ HC-SR501:
 ## onboarding protocol
 
 ```text
-dmz -> pico   wifi,<ssid>,<wachtwoord>
-pico -> dmz   ok,bezig
-pico -> dmz   ok,wifi,<ip>            gelukt
-pico -> dmz   err,wifi,geen verbinding   wachtwoord fout / te ver weg
+app -> pico   wifi,<ssid>,<wachtwoord>
+pico -> app   ok,bezig
+pico -> app   ok,wifi,<ip>            gelukt
+pico -> app   err,wifi,geen verbinding   wachtwoord fout / te ver weg
 ```
 
 Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kant) en publiceert de pico op `pico/output`:
