@@ -1,7 +1,8 @@
 # PICO
 
 main:
-  - wifi + mqtt: pico verbindt met het thuisnetwerk en publiceert PIR + LDR op `pico/output`
+  - wifi + mqtt: pico verbindt met het thuisnetwerk en publiceert PIR + LDR op `pico/<apparaat>/output`
+  - `apparaat` is `pico-` + de unieke chip-id; die wordt bij het opstarten geprint, zodat je hem kunt registreren in MITM
   - wifi komt via **bluetooth onboarding** (`drivers/ble_driver.py`): de onboarding app stuurt `wifi,<ssid>,<wachtwoord>`, de pico zegt `ok,wifi,<ip>` terug
   - de gegevens worden in `wifi.json` bewaard, dus na een reboot geen onboarding meer
   - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de onboarding app
@@ -21,7 +22,7 @@ pico -> app   ok,wifi,<ip>            gelukt
 pico -> app   err,wifi,geen verbinding   wachtwoord fout / te ver weg
 ```
 
-Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kant) en publiceert de pico op `pico/output`:
+Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kant) en publiceert de pico op `pico/<apparaat>/output`:
 
 ```json
 {"pir": 1, "ldr": 41233}

@@ -11,7 +11,8 @@ Daarna gaat de data via MQTT naar de broker, niet meer via bluetooth.
 import asyncio
 import json
 import time
-from machine import Pin, ADC # pyright: ignore[reportMissingImports]
+import binascii
+from machine import unique_id, Pin, ADC # pyright: ignore[reportMissingImports]
 from simple import MQTTClient # pyright: ignore[reportMissingImports]
 import config
 import ble_driver
@@ -19,12 +20,14 @@ import discovery
 from wifi_driver import connect_wifi, laad_wifi, bewaar_wifi
 
 # Constants for MQTT Topics
-MQTT_TOPIC_OUTPUT = 'pico/output'
+apparaat = "pico-" + binascii.hexlify(unique_id()).decode()
+print("apparaat:", apparaat)
+MQTT_TOPIC_OUTPUT = ("pico/" + apparaat + "/output").encode()
 
 # MQTT Parameters
 MQTT_USER = config.mqtt_username
 MQTT_PASSWORD = config.mqtt_password
-MQTT_CLIENT_ID = b"raspberrypi_picow"
+MQTT_CLIENT_ID = apparaat.encode()
 MQTT_KEEPALIVE = 7200
 MQTT_SSL = False
 
@@ -97,7 +100,7 @@ async def meet(client): # pir bij verandering meteen, anders elke meet_interval
     volgende_meting = time.ticks_add(time.ticks_ms(), meet_interval * 1000)
 
     data = {"pir": pir_nu, "ldr": ldr.read_u16()}
-    client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data)) # OSError = mqtt weg, main regelt dat
+    client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data).encode()) # OSError = mqtt weg, main regelt dat
     print(MQTT_TOPIC_OUTPUT, data)
 
 
