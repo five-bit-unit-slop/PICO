@@ -6,18 +6,35 @@ import json
 PORT = 8080
 BUFFER_SIZE = 1024
 SERVER_IP = "192.168.137.1"
+WIFI_FILE = "wifi.json"
 SENDER = None  # Global variable to store the sender address for responses
 
-def connect_wifi(ssid, password):
+def connect_wifi(ssid, password, timeout=15): # geeft de ip terug, of None als t niet lukt
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
     wlan.connect(ssid, password)
 
-    while not wlan.isconnected():
-        time.sleep(0.1)
+    while not wlan.isconnected() and timeout > 0:
+        time.sleep(1)
+        timeout -= 1
+
+    if not wlan.isconnected():
+        print("wifi lukt niet")
+        return None
 
     print("Connected:", wlan.ifconfig())
-    return wlan
+    return wlan.ifconfig()[0]
+
+def bewaar_wifi(ssid, password): # zodat we na een reboot niet weer hoeven te onboarden
+    with open(WIFI_FILE, "w") as f:
+        json.dump({"ssid": ssid, "password": password}, f)
+
+def laad_wifi(): # None als er nog niks bekend is
+    try:
+        with open(WIFI_FILE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
 
 def send_data(data):
     global SERVER_IP, PORT, BUFFER_SIZE, SENDER
@@ -36,4 +53,3 @@ def send_data(data):
     
     finally:
         udp.close()
-
