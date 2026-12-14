@@ -19,6 +19,7 @@ MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
 output = 0
 
 sensor = Pin(0, Pin.IN, Pin.PULL_DOWN)
+btn = Pin(14, Pin.IN, Pin.PULL_DOWN)
 
 def get_sensor_readings():
     output = sensor.value()
@@ -84,11 +85,19 @@ try:
                 bewegingGedetecteerd = True
             else:
                 bewegingGedetecteerd = False
+
+            if (btn.value() == 1):
+                knopIngedrukt = True
+            else:
+                knopIngedrukt = False
+            
             data = {
-                "beweging" : bewegingGedetecteerd
+                "beweging" : bewegingGedetecteerd,
+                "button": knopIngedrukt
             }
+            
             # Publish as MQTT payload
-            publish_mqtt(MQTT_TOPIC_OUTPUT, str(output))
+            publish_mqtt(MQTT_TOPIC_OUTPUT, data)
             sleep(1)           
     
 except Exception as e:
