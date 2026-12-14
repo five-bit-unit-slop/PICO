@@ -27,6 +27,17 @@ Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kan
 {"pir": 1, "ldr": 41233}
 ```
 
+## broker discovery
+
+Het broker-ip staat niet meer vast: na het verbinden vraagt de pico via udp broadcast (`DMZ_DISCOVER_V1` op poort 5005) waar de dmz is. De dmz (`bridge.py`) antwoordt met het ip van de interface waar de vraag binnenkwam plus de mqtt-poort. De pico bewaart dat in `broker.json`, dus een nieuw dhcp-ip van de pi maakt niet uit. `config.mqtt_server` is alleen nog de terugval als er niemand antwoordt.
+
+Let op: wifi power-save moet uit, anders mist de pico de udp-antwoorden en blijft mqtt hangen. De pico doet dat zelf na het verbinden (`wlan.config(pm=0)` in `wifi_driver.py`); op de pi zet je het in het NetworkManager-profiel:
+
+```bash
+sudo nmcli con mod "<wifi-ssid>" wifi.powersave 2
+sudo nmcli con up "<wifi-ssid>"
+```
+
 Opnieuw onboarden? `wifi.json` weggooien en de pico rebooten, dan vraagt ie weer om wifi via bluetooth.
 
 ## nus-server op de pico zetten

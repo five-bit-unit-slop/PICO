@@ -63,8 +63,9 @@ class MQTTClient:
         self.lw_qos = qos
         self.lw_retain = retain
 
-    def connect(self, clean_session=True):
+    def connect(self, clean_session=True, timeout=10):
         self.sock = socket.socket()
+        self.sock.settimeout(timeout) # anders hangt connect eindeloos als t oude ip weg is
         addr = socket.getaddrinfo(self.server, self.port)[0][-1]
         self.sock.connect(addr)
         if self.ssl:

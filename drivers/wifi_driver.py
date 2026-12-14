@@ -22,7 +22,13 @@ def connect_wifi(ssid, password, timeout=15): # geeft de ip terug, of None als t
         print("wifi lukt niet")
         return None
 
+    try:
+        wlan.config(pm=0) # power save uit, anders mist de pico udp antwoorden en mqtt
+    except (OSError, ValueError):
+        pass
+
     print("Connected:", wlan.ifconfig())
+    time.sleep(1) # link even laten settelen voordat we udp/mqtt doen
     return wlan.ifconfig()[0]
 
 def bewaar_wifi(ssid, password): # zodat we na een reboot niet weer hoeven te onboarden

@@ -15,20 +15,18 @@ from machine import Pin, ADC # pyright: ignore[reportMissingImports]
 from simple import MQTTClient # pyright: ignore[reportMissingImports]
 import config
 import ble_driver
+import discovery
 from wifi_driver import connect_wifi, laad_wifi, bewaar_wifi
 
 # Constants for MQTT Topics
 MQTT_TOPIC_OUTPUT = 'pico/output'
 
 # MQTT Parameters
-MQTT_SERVER = config.mqtt_server
-MQTT_PORT = 0
 MQTT_USER = config.mqtt_username
 MQTT_PASSWORD = config.mqtt_password
 MQTT_CLIENT_ID = b"raspberrypi_picow"
 MQTT_KEEPALIVE = 7200
 MQTT_SSL = False
-MQTT_SSL_PARAMS = {'server_hostname': MQTT_SERVER}
 
 meet_interval = 2 # seconden
 
@@ -39,16 +37,23 @@ laatste_pir = None
 volgende_meting = 0
 
 #functions
-def mqtt_verbinden():
+def mqtt_verbinden(server, poort): # broker komt van discovery, niet meer hardcoded
     client = MQTTClient(client_id=MQTT_CLIENT_ID,
-                        server=MQTT_SERVER,
-                        port=MQTT_PORT,
+                        server=server,
+                        port=poort,
                         user=MQTT_USER,
                         password=MQTT_PASSWORD,
                         keepalive=MQTT_KEEPALIVE,
                         ssl=MQTT_SSL,
-                        ssl_params=MQTT_SSL_PARAMS)
-    client.connect()
+                        ssl_params={'server_hostname': server})
+    try:
+        client.connect(timeout=10)
+    except Exception:
+        try:
+            client.sock.close() # socket blijft anders hangen
+        except Exception:
+            pass
+        raise
     print("mqtt connected")
     return client
 
@@ -85,11 +90,11 @@ async def meet(client): # pir bij verandering meteen, anders elke meet_interval
     pir_nu = pir.value()
     veranderd = pir_nu != laatste_pir
 
-    if not veranderd and time.time() < volgende_meting:
+    if not veranderd and time.ticks_diff(time.ticks_ms(), volgende_meting) < 0:
         return
 
     laatste_pir = pir_nu
-    volgende_meting = time.time() + meet_interval
+    volgende_meting = time.ticks_add(time.ticks_ms(), meet_interval * 1000)
 
     data = {"pir": pir_nu, "ldr": ldr.read_u16()}
     client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data)) # OSError = mqtt weg, main regelt dat
@@ -101,17 +106,21 @@ async def main():
         print("geen wifi, doei")
         return
 
+    server, poort = discovery.broker(fallback=config.mqtt_server) # pi kan verhuizen, dus geen vast ip
+    print("mqtt broker:", server, poort)
+
     client = None
 
     while True:
         try:
             if client is None:
-                client = mqtt_verbinden()
+                client = mqtt_verbinden(server, poort)
 
             await meet(client)
         except OSError as e: # broker of wifi ligt eruit, gewoon weer proberen
             print("mqtt kut:", e)
             client = None
+            server, poort = discovery.broker(fallback=config.mqtt_server) # misschien nieuw ip
             await asyncio.sleep(5)
 
         await asyncio.sleep_ms(200)
