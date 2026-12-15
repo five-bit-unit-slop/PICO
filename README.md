@@ -8,12 +8,55 @@ main:
   - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de onboarding app
   - bluetooth is dus alleen voor de setup, alle data gaat over MQTT
 sensordrivers:
-  - `drivers/button.py`: knop tussen gp14 en 3v3, interne pull-down
-  - `drivers/pir.py`: hc-sr501 pir, out op gp0
-  - `drivers/ldr.py`: ldr op gp26 / adc0
+  - `drivers/button.py`, `drivers/pir.py` en `drivers/ldr.py`: zie [sensoren aansluiten](#sensoren-aansluiten)
 losse voorbeelden:
   - laser.py: leest de output van een ldr en waar een HW-493 laser op staat
   - HC-SR501.py: laat zien of een HC-SR501 PIR sensor beweging detecteert of niet
+
+## sensoren aansluiten
+
+De firmware heeft drie sensordrivers. Je kiest bij het flashen welke eraan hangen.
+
+| sensor | driver | signaalpin | aansluiting | bijzonderheden |
+|---|---|---|---|---|
+| knop | `button.py` | GP14 (fysieke pin 19) | tussen GP14 en 3V3(OUT) (pin 36) | interne pull-down, 0 = los, 1 = ingedrukt |
+| PIR HC-SR501 | `pir.py` | GP0 (fysieke pin 1) | VCC naar VBUS (pin 40, 5V), GND naar GND (pin 3 of 38), OUT naar GP0 | OUT is 3.3V, geef hem na het aanzetten even een minuut |
+| LDR | `ldr.py` | GP26 / ADC0 (fysieke pin 31) | 3V3(OUT) (pin 36) naar de LDR, LDR naar GP26, GP26 met 10kΩ naar GND (pin 38) | spanningsdeler, waarde 0 tot 65535 |
+
+Gebruik voor de 3.3V-kant 3V3(OUT) op pin 36, niet 3V3_EN op pin 37.
+
+### knop
+
+```text
+GP14 (pin 19) ---- knop ---- 3V3(OUT) (pin 36)
+```
+
+Geen weerstand nodig: de pico gebruikt de interne pull-down. Los is 0, ingedrukt is 1.
+
+### PIR
+
+```text
+HC-SR501          pico
+VCC       ----    VBUS (pin 40, 5V)
+GND       ----    GND (pin 3 of 38)
+OUT       ----    GP0 (pin 1)
+```
+
+De HC-SR501 werkt op 5V en geeft 3.3V op OUT, dus die kan direct op de pico.
+
+### LDR
+
+```text
+3V3(OUT) (pin 36) ---- LDR ----+---- GP26 / ADC0 (pin 31)
+                               |
+                             10kΩ
+                               |
+                              GND (pin 38)
+```
+
+Met meer licht wordt de waarde hoger. Draai je de LDR en de weerstand om, dan wordt het omgekeerd.
+
+`laser.py` is een los voorbeeld en geen driver voor de flash-wizard. Het gebruikt GP26 voor de LDR en GP0 als uitgang voor de laser, dus niet samen met de PIR op GP0. Een potentiometer op GP27 / ADC1 staat in de TI-docs, maar deze firmware leest hem niet uit.
 
 ## sensoren kiezen
 
