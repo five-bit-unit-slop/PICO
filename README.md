@@ -60,10 +60,10 @@ Met meer licht wordt de waarde hoger. Draai je de LDR en de weerstand om, dan wo
 
 ## sensoren kiezen
 
-Bij het flashen vraagt `deploy_scripts/deploy_pico.py` welke sensoren eraan hangen. Je kunt ze ook direct meegeven:
+Bij het flashen vraagt de [deploy-wizard](https://github.com/five-bit-unit-slop/deploy_scripts) welke sensoren eraan hangen. Run hem vanuit de deploy_scripts-repo. Je kunt de sensoren ook direct meegeven:
 
 ```bash
-python deploy_scripts/deploy_pico.py COM3 pir,ldr,button
+python deploy_pico.py COM3 pir,ldr,button
 ```
 
 De keuze komt in `config.py` als `sensoren = [...]`. `main.py` importeert alleen die drivers en publiceert alleen die waardes. Leeg antwoorden in de prompt betekent alles.
