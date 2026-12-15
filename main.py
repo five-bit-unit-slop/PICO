@@ -1,9 +1,11 @@
 """
-Connections: HC-SR501 PIR + LDR to Raspberry Pi Pico W
+Connections: HC-SR501 PIR + LDR + button to Raspberry Pi Pico W
  * PIR VCC -> VBUS (5V, physical pin 40)
  * PIR GND -> GND (physical pin 3)
  * PIR OUT -> GP0 (physical pin 1)
  * LDR     -> GP26 / ADC0 (physical pin 31)
+ * Knop    -> GP14 (physical pin 19) en 3V3 OUT (physical pin 36)
+             interne pull-down, dus 0 = los, 1 = ingedrukt
 
 Wifi komt via bluetooth onboarding (drivers/ble_driver.py, alleen voor de setup).
 Daarna gaat de data via MQTT naar de broker, niet meer via bluetooth.
@@ -34,9 +36,11 @@ MQTT_SSL = False
 meet_interval = 2 # seconden
 
 pir = Pin(0, Pin.IN, Pin.PULL_DOWN)
+knop = Pin(14, Pin.IN, Pin.PULL_DOWN)
 ldr = ADC(Pin(26))
 
 laatste_pir = None
+laatste_knop = None
 volgende_meting = 0
 
 #functions
@@ -87,19 +91,21 @@ async def wifi_regelen(): # eerst wifi.json, dan config.py, dan pas bluetooth on
     return True
 
 
-async def meet(client): # pir bij verandering meteen, anders elke meet_interval
-    global laatste_pir, volgende_meting
+async def meet(client): # pir of knop bij verandering meteen, anders elke meet_interval
+    global laatste_pir, laatste_knop, volgende_meting
 
     pir_nu = pir.value()
-    veranderd = pir_nu != laatste_pir
+    knop_nu = knop.value()
+    veranderd = pir_nu != laatste_pir or knop_nu != laatste_knop
 
     if not veranderd and time.ticks_diff(time.ticks_ms(), volgende_meting) < 0:
         return
 
     laatste_pir = pir_nu
+    laatste_knop = knop_nu
     volgende_meting = time.ticks_add(time.ticks_ms(), meet_interval * 1000)
 
-    data = {"pir": pir_nu, "ldr": ldr.read_u16()}
+    data = {"pir": pir_nu, "ldr": ldr.read_u16(), "button": knop_nu}
     client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data).encode()) # OSError = mqtt weg, main regelt dat
     print(MQTT_TOPIC_OUTPUT, data)
 

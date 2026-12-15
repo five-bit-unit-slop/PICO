@@ -12,7 +12,7 @@ from nus_server import NUSServer # pyright: ignore[reportMissingImports]
 from wifi_driver import connect_wifi
 
 NAAM = "PICO_setup_ble"
-TIMEOUT = 300 # 5 minuten wachten op de dmz, daarna doorgaan zonder wifi
+TIMEOUT = None # in setup mode blijven wachten tot de onboarding app langskomt
 
 
 async def onboarding(timeout=TIMEOUT): # geeft {"ssid":.., "password":.., "ip":..} of None
