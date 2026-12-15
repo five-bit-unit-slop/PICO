@@ -30,7 +30,7 @@ Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kan
 
 ## broker discovery
 
-Het broker-ip staat niet meer vast: na het verbinden vraagt de pico via udp broadcast (`DMZ_DISCOVER_V1` op poort 5005) waar de dmz is. De dmz (`bridge.py`) antwoordt met het ip van de interface waar de vraag binnenkwam plus de mqtt-poort. De pico bewaart dat in `broker.json`, dus een nieuw dhcp-ip van de pi maakt niet uit. `config.mqtt_server` is alleen nog de terugval als er niemand antwoordt.
+Het broker-ip staat niet meer vast: na het verbinden vraagt de pico via udp broadcast (`DMZ_DISCOVER_V1` op poort 5005) waar de dmz is. De dmz (`bridge.py`) antwoordt met het ip van de interface waar de vraag binnenkwam, de mqtt-poort en de broker-login. De pico bewaart dat in `broker.json`, dus een nieuw dhcp-ip van de pi maakt niet uit en de login hoeft niet meer in de firmware. `config.mqtt_server` is alleen nog de terugval als er niemand antwoordt. Let op: die login gaat als platte tekst over udp, iedereen op de lan kan hem opvragen.
 
 Let op: wifi power-save moet uit, anders mist de pico de udp-antwoorden en blijft mqtt hangen. De pico doet dat zelf na het verbinden (`wlan.config(pm=0)` in `wifi_driver.py`); op de pi zet je het in het NetworkManager-profiel:
 
@@ -53,7 +53,7 @@ nus-server status --port /dev/ttyACM0      # checken of t er echt op staat
 
 Dan staat `nus_server` in `/lib`. `drivers/*.py` (ble_driver, wifi_driver, simple) moeten zoals altijd gewoon op de root van de pico staan, anders jankt de import.
 
-`config.py` heeft alleen nog de mqtt gegevens nodig (kopieer `config.example.py`). Staat daar nog een `wifi_ssid`/`wifi_password` in, dan pakt ie die als `wifi.json` nog leeg is (handige fallback, geen verplichting).
+`config.py` heeft geen mqtt-login meer nodig: die komt via discovery. `config.mqtt_server` is alleen de terugval als er niemand antwoordt (kopieer `config.example.py`). Staat daar nog een `wifi_ssid`/`wifi_password` in, dan pakt ie die als `wifi.json` nog leeg is (handige fallback, geen verplichting).
 
 ## Misschien handig
 

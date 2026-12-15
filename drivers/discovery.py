@@ -26,7 +26,7 @@ def broadcast_adressen(): # 255.255.255.255 en het subnet broadcast adres
     return adressen
 
 
-def zoek(timeout=4, pogingen=3): # (ip, poort) of None
+def zoek(timeout=4, pogingen=3): # dict met ip/poort/login, of None
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
@@ -54,20 +54,25 @@ def zoek(timeout=4, pogingen=3): # (ip, poort) of None
                     continue
 
                 if antwoord.get("service") == "dmz" and antwoord.get("ip"):
-                    return antwoord["ip"], int(antwoord.get("mqtt_port", MQTT_PORT))
+                    return {
+                        "ip": antwoord["ip"],
+                        "poort": int(antwoord.get("mqtt_port", MQTT_PORT)),
+                        "user": antwoord.get("mqtt_user"), # dmz stuurt z'n broker-login mee
+                        "password": antwoord.get("mqtt_password"),
+                    }
     finally:
         sock.close()
 
     return None
 
 
-def broker(fallback=None, timeout=4): # (host, poort), met cache als terugval
+def broker(fallback=None, timeout=4): # zelfde als zoek, met cache als de dmz ff weg is
     gevonden = zoek(timeout=timeout)
 
     if gevonden:
         try:
             with open(CACHE_FILE, "w") as f:
-                json.dump({"ip": gevonden[0]}, f)
+                json.dump(gevonden, f) # ip + login, dan werkt t na een reboot ook zonder dmz
         except OSError:
             pass
 
@@ -75,13 +80,19 @@ def broker(fallback=None, timeout=4): # (host, poort), met cache als terugval
 
     try:
         with open(CACHE_FILE) as f:
-            cache = json.load(f).get("ip")
+            cache = json.load(f)
     except (OSError, ValueError):
-        cache = None
+        cache = {}
 
-    if cache:
-        print("discovery: niemand gevonden, oude ip uit cache:", cache)
-        return cache, MQTT_PORT
+    if cache.get("ip"):
+        print("discovery: niemand gevonden, oude gegevens uit cache:", cache["ip"])
+
+        return {
+            "ip": cache["ip"],
+            "poort": cache.get("poort", MQTT_PORT),
+            "user": cache.get("user"),
+            "password": cache.get("password"),
+        }
 
     print("discovery: niemand gevonden, terug naar config")
-    return fallback, MQTT_PORT
+    return {"ip": fallback, "poort": MQTT_PORT, "user": None, "password": None}

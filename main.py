@@ -27,8 +27,8 @@ print("apparaat:", apparaat)
 MQTT_TOPIC_OUTPUT = ("pico/" + apparaat + "/output").encode()
 
 # MQTT Parameters
-MQTT_USER = config.mqtt_username
-MQTT_PASSWORD = config.mqtt_password
+MQTT_USER = getattr(config, "mqtt_username", None) or None # alleen terugval, normaal komt ie van discovery
+MQTT_PASSWORD = getattr(config, "mqtt_password", None) or None
 MQTT_CLIENT_ID = apparaat.encode()
 MQTT_KEEPALIVE = 7200
 MQTT_SSL = False
@@ -44,12 +44,12 @@ laatste_knop = None
 volgende_meting = 0
 
 #functions
-def mqtt_verbinden(server, poort): # broker komt van discovery, niet meer hardcoded
+def mqtt_verbinden(server, poort, gebruiker, wachtwoord): # broker en login komen van discovery
     client = MQTTClient(client_id=MQTT_CLIENT_ID,
                         server=server,
                         port=poort,
-                        user=MQTT_USER,
-                        password=MQTT_PASSWORD,
+                        user=gebruiker,
+                        password=wachtwoord,
                         keepalive=MQTT_KEEPALIVE,
                         ssl=MQTT_SSL,
                         ssl_params={'server_hostname': server})
@@ -63,6 +63,14 @@ def mqtt_verbinden(server, poort): # broker komt van discovery, niet meer hardco
         raise
     print("mqtt connected")
     return client
+
+
+def broker_gegevens(): # dmz geeft ip + login terug, config is alleen terugval
+    broker = discovery.broker(fallback=config.mqtt_server)
+
+    return (broker["ip"], broker["poort"],
+            broker["user"] or MQTT_USER,
+            broker["password"] or MQTT_PASSWORD)
 
 
 async def wifi_regelen(): # eerst wifi.json, dan config.py, dan pas bluetooth onboarding
@@ -115,7 +123,7 @@ async def main():
         print("geen wifi, doei")
         return
 
-    server, poort = discovery.broker(fallback=config.mqtt_server) # pi kan verhuizen, dus geen vast ip
+    server, poort, mqtt_user, mqtt_password = broker_gegevens() # pi kan verhuizen, dus geen vast ip
     print("mqtt broker:", server, poort)
 
     client = None
@@ -123,13 +131,13 @@ async def main():
     while True:
         try:
             if client is None:
-                client = mqtt_verbinden(server, poort)
+                client = mqtt_verbinden(server, poort, mqtt_user, mqtt_password)
 
             await meet(client)
         except OSError as e: # broker of wifi ligt eruit, gewoon weer proberen
             print("mqtt kut:", e)
             client = None
-            server, poort = discovery.broker(fallback=config.mqtt_server) # misschien nieuw ip
+            server, poort, mqtt_user, mqtt_password = broker_gegevens() # misschien nieuw ip of login
             await asyncio.sleep(5)
 
         await asyncio.sleep_ms(200)
