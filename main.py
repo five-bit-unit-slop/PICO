@@ -1,5 +1,7 @@
 """
-Connections: HC-SR501 PIR + LDR + button to Raspberry Pi Pico W
+Sensoren voor de Raspberry Pi Pico W. Welke er gebruikt worden kies je tijdens het
+flashen (deploy_scripts/deploy_pico.py) en staat daarna in config.sensoren.
+
  * PIR VCC -> VBUS (5V, physical pin 40)
  * PIR GND -> GND (physical pin 3)
  * PIR OUT -> GP0 (physical pin 1)
@@ -14,12 +16,23 @@ import asyncio
 import json
 import time
 import binascii
-from machine import unique_id, Pin, ADC # pyright: ignore[reportMissingImports]
+from machine import unique_id # pyright: ignore[reportMissingImports]
 from simple import MQTTClient # pyright: ignore[reportMissingImports]
 import config
 import ble_driver
 import discovery
 from wifi_driver import connect_wifi, laad_wifi, bewaar_wifi
+
+SENSOREN = getattr(config, "sensoren", ["pir", "ldr", "button"]) # oude config: gewoon alles
+
+if "pir" in SENSOREN:
+    import pir
+
+if "ldr" in SENSOREN:
+    import ldr
+
+if "button" in SENSOREN:
+    import button
 
 # Constants for MQTT Topics
 apparaat = "pico-" + binascii.hexlify(unique_id()).decode()
@@ -35,12 +48,7 @@ MQTT_SSL = False
 
 meet_interval = 2 # seconden
 
-pir = Pin(0, Pin.IN, Pin.PULL_DOWN)
-knop = Pin(14, Pin.IN, Pin.PULL_DOWN)
-ldr = ADC(Pin(26))
-
-laatste_pir = None
-laatste_knop = None
+laatste = {} # vorige waarde per sensor, voor de rising edge
 volgende_meting = 0
 
 #functions
@@ -99,21 +107,37 @@ async def wifi_regelen(): # eerst wifi.json, dan config.py, dan pas bluetooth on
     return True
 
 
-async def meet(client): # pir of knop bij verandering meteen, anders elke meet_interval
-    global laatste_pir, laatste_knop, volgende_meting
+def lees_sensoren(): # alleen de sensoren die bij het flashen gekozen zijn
+    data = {}
 
-    pir_nu = pir.value()
-    knop_nu = knop.value()
-    veranderd = pir_nu != laatste_pir or knop_nu != laatste_knop
+    if "pir" in SENSOREN:
+        data["pir"] = pir.lees()
+
+    if "ldr" in SENSOREN:
+        data["ldr"] = ldr.lees()
+
+    if "button" in SENSOREN:
+        data["button"] = button.lees()
+
+    return data
+
+
+async def meet(client): # pir of knop bij verandering meteen, ldr elke meet_interval
+    global laatste, volgende_meting
+
+    data = lees_sensoren()
+    veranderd = False
+
+    for naam in ("pir", "button"): # ldr verandert altijd, die gaat gewoon op de interval mee
+        if naam in data and data[naam] != laatste.get(naam):
+            veranderd = True
 
     if not veranderd and time.ticks_diff(time.ticks_ms(), volgende_meting) < 0:
         return
 
-    laatste_pir = pir_nu
-    laatste_knop = knop_nu
+    laatste.update(data)
     volgende_meting = time.ticks_add(time.ticks_ms(), meet_interval * 1000)
 
-    data = {"pir": pir_nu, "ldr": ldr.read_u16(), "button": knop_nu}
     client.publish(MQTT_TOPIC_OUTPUT, json.dumps(data).encode()) # OSError = mqtt weg, main regelt dat
     print(MQTT_TOPIC_OUTPUT, data)
 
