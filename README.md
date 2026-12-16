@@ -4,6 +4,7 @@ main:
   - wifi + mqtt: pico verbindt met het thuisnetwerk en publiceert de sensoren die je bij het flashen koos op `pico/<apparaat>/output`
   - `apparaat` is `pico-` + de unieke chip-id; die wordt bij het opstarten geprint, zodat je hem kunt registreren in MITM
   - wifi komt via **bluetooth onboarding** (`drivers/ble_driver.py`): de onboarding app stuurt `wifi,<ssid>,<wachtwoord>`, de pico zegt `ok,wifi,<ip>` terug
+  - kent de onboarding app de dmz, dan stuurt die eerst `broker,<json>` met het dmz-ip en de mqtt-login; de pico bewaart dat in `broker.json`
   - de gegevens worden in `wifi.json` bewaard, dus na een reboot geen onboarding meer
   - nog geen wifi bekend? dan adverteert ie als `PICO_setup_ble` en wacht op de onboarding app
   - bluetooth is dus alleen voor de setup, alle data gaat over MQTT
@@ -71,6 +72,8 @@ De keuze komt in `config.py` als `sensoren = [...]`. `main.py` importeert alleen
 ## onboarding protocol
 
 ```text
+app -> pico   broker,<json>           ip + poort + mqtt-login van de dmz
+pico -> app   ok,broker               broker.json bewaard
 app -> pico   wifi,<ssid>,<wachtwoord>
 pico -> app   ok,bezig
 pico -> app   ok,wifi,<ip>            gelukt
@@ -85,7 +88,7 @@ Na een geslaagde onboarding gaat de BLE radio uit (anders jankt de wifi/mqtt kan
 
 ## broker discovery
 
-Het broker-ip staat niet meer vast: na het verbinden vraagt de pico via udp broadcast (`DMZ_DISCOVER_V1` op poort 5005) waar de dmz is. De dmz (`bridge.py`) antwoordt met het ip van de interface waar de vraag binnenkwam, de mqtt-poort en de broker-login. De pico bewaart dat in `broker.json`, dus een nieuw dhcp-ip van de pi maakt niet uit en de login hoeft niet meer in de firmware. `config.mqtt_server` is alleen nog de terugval als er niemand antwoordt. Let op: die login gaat als platte tekst over udp, iedereen op de lan kan hem opvragen.
+Het broker-ip staat niet meer vast. De tkinter app vraagt via udp broadcast (`DMZ_DISCOVER_V1` op poort 5005) waar de dmz is; de dmz (`bridge.py`) antwoordt met het ip van de interface waar de vraag binnenkwam, de mqtt-poort en de broker-login. De app stuurt die gegevens tijdens de bluetooth onboarding als `broker,<json>` naar de pico, ook als de pico en de pc op verschillende subnetten zitten. De pico bewaart ze in `broker.json`, dus een nieuw dhcp-ip van de pi maakt niet uit en de login hoeft niet meer in de firmware. Zelf vindt de pico de dmz ook nog via udp broadcast (`DMZ_DISCOVER_V1`), met `broker.json` als cache en `config.mqtt_server` als laatste terugval. Let op: die login gaat als platte tekst over udp en ble, iedereen op de lan kan hem opvragen.
 
 Let op: wifi power-save moet uit, anders mist de pico de udp-antwoorden en blijft mqtt hangen. De pico doet dat zelf na het verbinden (`wlan.config(pm=0)` in `wifi_driver.py`); op de pi zet je het in het NetworkManager-profiel:
 

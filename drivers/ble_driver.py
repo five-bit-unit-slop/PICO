@@ -2,17 +2,46 @@
 Wifi onboarding over bluetooth (Nordic UART Service, via nus_server).
 Bluetooth wordt ALLEEN hiervoor gebruikt, de data gaat daarna via MQTT.
 
-De dmz stuurt:       wifi,<ssid>,<wachtwoord>
-Wij antwoorden:      ok,bezig
+De app stuurt:       broker,<json>       ip + mqtt-login van de dmz
+                     wifi,<ssid>,<wachtwoord>
+Wij antwoorden:      ok,broker           broker.json bewaard
+                     ok,bezig
                      ok,wifi,<ip>        als t gelukt is
                      err,wifi,<wat>      als t niet gelukt is
 """
 import asyncio
+import json
 from nus_server import NUSServer # pyright: ignore[reportMissingImports]
+from discovery import CACHE_FILE
 from wifi_driver import connect_wifi
 
 NAAM = "PICO_setup_ble"
 TIMEOUT = None # in setup mode blijven wachten tot de onboarding app langskomt
+
+
+def bewaar_broker(tekst): # de app weet waar de dmz is, dus die geven we via ble door
+    try:
+        broker = json.loads(tekst)
+    except ValueError:
+        return False
+
+    if not isinstance(broker, dict) or not broker.get("ip"):
+        return False
+
+    try:
+        gegevens = {
+            "ip": str(broker["ip"]),
+            "poort": int(broker.get("poort", 1883)),
+            "user": broker.get("user") or "",
+            "password": broker.get("password") or ""
+        }
+
+        with open(CACHE_FILE, "w") as f:
+            json.dump(gegevens, f) # zelfde bestand als discovery gebruikt
+    except (OSError, TypeError, ValueError):
+        return False
+
+    return True
 
 
 async def onboarding(timeout=TIMEOUT): # geeft {"ssid":.., "password":.., "ip":..} of None
@@ -35,6 +64,13 @@ async def onboarding(timeout=TIMEOUT): # geeft {"ssid":.., "password":.., "ip":.
 
             regel = (await nus.readline()).decode("utf-8").strip()
             print("<-", regel)
+
+            if regel.startswith("broker,"):
+                if bewaar_broker(regel.split(",", 1)[1]):
+                    await nus.write("ok,broker\n")
+                else:
+                    await nus.write("err,broker,ongeldig\n")
+                continue
 
             if not regel.startswith("wifi,"):
                 await nus.write("err,onbekend," + regel + "\n")
